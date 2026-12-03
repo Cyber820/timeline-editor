@@ -2,11 +2,18 @@
 /*
  * 文件路径：public/src/matrix/matrix-year-jump.css
  *
- * 年份跳转按钮、年份输入面板、目标年份高亮和空白年份占位。
- * 不影响现有过滤、样式编辑、日期跳转及卡片配色。
+ * 功能：
+ * - 年份跳转按钮、输入面板、目标年份高亮
+ * - 空白年份的连续纵轴占位
+ * - 新增纵轴间距按钮和滑块面板
+ * - 通过 --matrix-row-min-height 控制年份行最小高度
+ *
+ * 本文件在 matrix.css 之后加载，因此对应规则可覆盖默认行高。
+ * 不修改日期列宽、事件卡片颜色和字体大小。
  */
 
-.mx-year-jump-wrap {
+.mx-year-jump-wrap,
+.mx-year-scale-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -14,7 +21,8 @@
   margin-left: 8px;
 }
 
-.mx-year-jump-trigger {
+.mx-year-jump-trigger,
+.mx-year-scale-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -28,16 +36,24 @@
   cursor: pointer;
 }
 
-.mx-year-jump-trigger:hover { background: #f6f7f9; }
+.mx-year-jump-trigger:hover,
+.mx-year-scale-trigger:hover {
+  background: #f6f7f9;
+}
 
-.mx-year-jump-trigger[aria-expanded="true"] {
+.mx-year-jump-trigger[aria-expanded="true"],
+.mx-year-scale-trigger[aria-expanded="true"] {
   background: #eff6ff;
   border-color: #93c5fd;
 }
 
-.mx-year-jump-panel[hidden] { display: none !important; }
+.mx-year-jump-panel[hidden],
+.mx-year-scale-panel[hidden] {
+  display: none !important;
+}
 
-.mx-year-jump-panel {
+.mx-year-jump-panel,
+.mx-year-scale-panel {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -49,7 +65,7 @@
   color: #1e293b;
   border: 1px solid #dbe2ea;
   border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.16);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16);
 }
 
 .mx-year-jump-heading {
@@ -94,6 +110,7 @@
 .mx-year-jump-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -108,7 +125,9 @@
   cursor: pointer;
 }
 
-.mx-year-jump-actions button:hover { background: #f1f5f9; }
+.mx-year-jump-actions button:hover {
+  background: #f1f5f9;
+}
 
 .mx-year-jump-actions .mx-year-jump-primary {
   background: #2563eb;
@@ -116,17 +135,63 @@
   border-color: #2563eb;
 }
 
-.mx-year-jump-actions .mx-year-jump-primary:hover { background: #1d4ed8; }
+.mx-year-jump-actions .mx-year-jump-primary:hover {
+  background: #1d4ed8;
+}
 
-/* 保证没有事件的年份仍然拥有80px可滚动、可截图的纵向坐标。 */
-.matrix-year-row { min-height: var(--matrix-empty-year-height, 80px); }
+/* 纵轴间距滑块 */
+
+.mx-year-scale-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mx-year-scale-number {
+  font-variant-numeric: tabular-nums;
+  color: #2563eb;
+}
+
+.mx-year-scale-range {
+  width: 100%;
+  margin: 14px 0 4px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.mx-year-scale-limits {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+/*
+ * 单一控制量：年份最小行高。
+ * 空白年份与有事件年份都响应，但有事件的年份可被内容撑高。
+ * 所有事件卡片完整保留；不设置固定高度、不截断文字。
+ */
+
+.matrix-year-row {
+  min-height: var(--matrix-row-min-height, 80px);
+}
+
 .matrix-year-empty-fill {
   grid-column: 2 / -1;
-  min-height: var(--matrix-empty-year-height, 80px);
+  min-height: var(--matrix-row-min-height, 80px);
   background: var(--matrix-cell-background, #ffffff);
 }
 
-/* 只高亮年份标签，不修改任何事件卡片样式。 */
+.matrix-year-row .matrix-cell {
+  min-height: var(--matrix-row-min-height, 80px);
+}
+
+/* 高亮仅作用于年份标签。 */
 .matrix-year-label.mx-year-jump-target {
   background: #dbeafe;
   color: #1d4ed8;
@@ -134,5 +199,8 @@
 }
 
 @media (max-width: 640px) {
-  .mx-year-jump-panel { width: 280px; }
+  .mx-year-jump-panel,
+  .mx-year-scale-panel {
+    width: 280px;
+  }
 }
