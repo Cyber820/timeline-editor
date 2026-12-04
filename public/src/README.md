@@ -1,142 +1,61 @@
 
-# 前端源代码目录（public/src）
+# public/src：前端模块索引
 
-本目录存放时间轴及相关页面的前端JavaScript模块。
+文件路径：`public/src/README.md`
 
-## 1. 主要目录
+## 定位
 
-### matrix/
+本目录包含原有横向时间轴的前端功能模块，以及独立的二维矩阵模块。此文件**按目录和模块依赖关系索引**；具体函数的参数、返回值、DOM／CSS 协议记录在各模块目录的 README 中（如 `matrix/README.md`）。
 
-二维电子游戏史矩阵模块。
+## 模块目录
 
-职责：
-- 日期与年份二维坐标
-- 矩阵布局
-- 事件卡片展示
+| 路径 | 主要职责 | 二维矩阵如何使用 |
+| --- | --- | --- |
+| `app.js`、`bootstrap.js` | 原时间轴应用入口与启动逻辑 | 不作为矩阵入口；矩阵使用独立 HTML 和 `matrix/matrix.js` |
+| `config/` | 页面变体及公共配置 | 间接依赖 |
+| `variant/` | 根据语言、地区确定事件接口；`getVariant()` | 取得 `world-zh` 的事件 URL |
+| `timeline/` | 原时间轴读取、标准化、渲染 | 只复用 `fetchAndNormalize()`；不调用旧版渲染入口 |
+| `filter/` | 过滤界面、规则状态、判断引擎 | 复用 `initFilterUI()`、`getState()`、`applyFilters()` 等 |
+| `style/` | 自定义样式编译、注入与 DOM 属性匹配 | 复用 `compileStyleRules()`、`injectUserStyle()`、`attachEventDataAttrs()` |
+| `state/` | 原时间轴状态相关模块 | 矩阵样式不写入旧页面共享状态 |
+| `_staging/` | 原项目保留的常量及辅助模块 | 样式 UI 使用 `ENGINE_KEY_MAP`、`buildEngineStyleState()` |
+| `ui/` | 原有窗口、选择器等 UI | 保持原项目逻辑，矩阵专用 UI 不在此重复修改 |
+| `ui-text/` | 中文／英文界面文本 | 原有页面使用 |
+| `utils/` | 通用工具函数 | 按需复用 |
+| **`matrix/`** | **378列日期×年份矩阵、过滤桥接、五个样式窗口、日期与年份跳转、单日取景** | **详见 `matrix/README.md`** |
 
-详细函数、参数及依赖：
-参见 `matrix/README.md`
+项目快照中还存在若干保留文件或占位模块，不能仅凭文件名推定它们已在生产页面启用。
 
-### timeline/
+## Matrix 模块结构
 
-原有横向时间轴模块。
+| 文件 | 职责 |
+| --- | --- |
+| `matrix/matrix-data.js` | 有效日期解析、月度 `00` 日与378列坐标、事件分组 |
+| `matrix/matrix.js` | Apps Script `action=matrix`、矩阵渲染、连续年份、过滤重绘 |
+| `matrix/matrix.css` | 浏览模式的网格、卡片、表头与年份栏布局 |
+| `matrix/matrix-filter-ui.js` | 复用原过滤面板与规则状态，触发矩阵重新筛选 |
+| `matrix/matrix-style-ui.js`、`matrix/matrix-style-ui.css` | 五个样式窗口、样式引擎接线与编辑 UI |
+| `matrix/matrix-date-jump.js`、`matrix/matrix-date-jump.css` | 按固定月日跳转；左对齐到第一列；为末端日期增加水平滚动留白 |
+| `matrix/matrix-year-jump.js`、`matrix/matrix-year-jump.css` | 跳转无事件年份／扩展年份范围；普通矩阵纵轴间距控件 |
+| `matrix/matrix-today.js`、`matrix/matrix-today.css` | “历史上的今天”单日取景、年份比例坐标、卡片避让、返回矩阵 |
+| `matrix/README.md` | 每个矩阵文件的函数、参数、返回值、依赖、CSS 选择器、现有限制 |
 
-主要功能：
-- Google Apps Script事件数据读取
-- 事件标准化
-- vis.js时间轴绘制
-- 时间轴相关交互
+## 两种矩阵显示状态
 
-主要文件：
-- fetch.js
-- normalize.js
-- data.js
-- mount.js
+### 普通浏览模式
 
-### variant/
+使用 `matrix.js` 渲染全部378列。日期和年份可以独立跳转；过滤与自定义样式可作用于矩阵卡片。年份行高度仍受内容影响，“纵轴间距”仅设置最小行高，**不保证每年等像素高度**。
 
-地区和语言配置。
+### “历史上的今天”单日取景
 
-主要文件：
-- variant.js
+`matrix-today.js` 从**当前已经过滤的矩阵 DOM**提取选定日期的卡片，克隆到独立单日视图，继承 DOM 上的自定义样式匹配属性，不再请求数据。年份刻度按线性时间差分布，卡片可以避让，必要时显示引导线；较密集的日期允许纵向滚动。返回后恢复原矩阵和滚动位置。
 
-负责根据页面设置选择：
-- world-zh
-- world-en
-- china-zh
-- china-en
+两种状态共用数据与已有样式规则，但布局计算独立。单日取景**不等于**已实现 PNG 导出。
 
-同时提供对应的数据接口配置。
+## 接口与维护边界
 
-### filter/
-
-事件过滤逻辑及过滤状态管理。
-
-主要文件：
-- filter-engine.js
-- filter-state.js
-- filter-ui.js
-
-### style/
-
-自定义事件格式相关功能。
-
-包含：
-- 样式规则编译
-- 样式应用
-- 样式状态相关处理
-
-### state/
-
-前端状态管理。
-
-### ui/
-
-工具栏、弹窗、过滤面板、
-样式面板及其他UI组件。
-
-### ui-text/
-
-中英文界面文本。
-
-### utils/
-
-通用工具函数。
-
-### config/
-
-配置相关辅助模块。
-
-### _staging/
-
-现有暂存及兼容模块。
-
-该目录包含仍被原时间轴使用的代码，
-不得仅根据目录名称直接删除。
-
-## 2. 根级代码文件
-
-### app.js
-
-原时间轴主入口。
-
-负责组织：
-- variant配置
-- vis.js时间轴挂载
-- 工具栏
-- 过滤与样式功能
-
-### bootstrap.js
-
-现有启动辅助文件。
-
-### app-temp.js
-
-现有临时入口代码。
-
-未确认其全部引用关系前不删除。
-
-## 3. 二维矩阵与原时间轴的关系
-
-原时间轴入口：
-- app.js
-- timeline/mount.js
-
-二维矩阵入口：
-- matrix/matrix.js
-
-两者均可复用：
-- variant/variant.js
-- timeline/fetch.js
-
-二维矩阵第一阶段不加载原app.js，
-也不调用mountTimeline()。
-
-## 4. 文档维护规则
-
-1. 新增子目录时，在本README登记职责。
-2. 每个新增业务代码目录建立自己的README。
-3. 子目录README记录文件、函数、参数、
-   返回值、依赖与注意事项。
-4. 修改已有模块接口时，检查所有调用方。
-5. 不在多个README中重复维护同一函数的完整说明。
+- **不要**为了矩阵专用 UI 修改 `timeline/mount.js` 或原有四个时间轴页面。
+- `YYYY-MM-00` 仅用于矩阵月度未知日记录；具体日的合法性遵从原日期解析要求。
+- 修改矩阵模块的导出函数、回调协议、自定义事件或 CSS 类名时，更新 `matrix/README.md`。
+- 每个被新增／更新的源码文件头部需注明完整相对根目录路径。
+- 后续多日期截图、PNG 导出、尺寸控制应与已通过验收的过滤和样式功能隔离开发。
