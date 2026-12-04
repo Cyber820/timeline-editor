@@ -1,437 +1,312 @@
 
 # Matrix：电子游戏史二维矩阵模块
 
-**文件路径：`public/src/matrix/README.md`**  
-**文档更新：2026-11-25**
+文件路径：`public/src/matrix/README.md`
 
-## 1. 模块定位与架构
+## 1. 目的、边界及入口
 
-本目录实现独立于原有 vis.js 横向时间轴的“日期 × 年份”事件卡片矩阵。当前入口为：
+入口：`public/videogamematrix-world-zh.html`。
 
-`public/videogamematrix-world-zh.html`
+本目录是独立的世界电子游戏史中文版二维矩阵模块。它不调用原横向时间轴的 `mountTimeline()`，但复用现有变体配置、事件读取、过滤、样式编译器。模块有两种布局状态：
 
-- 数据源：原有世界电子游戏史中文版 Google Apps Script 数据源，调用 `action=matrix`。
-- 横轴：378个固定月日列，包含每个月的`00日（日期未知）`。
-- 纵轴：从新到旧、**连续排列的年份**；允许没有事件的年份。
-- 事件：按 `year + columnIndex` 分组，同坐标可以显示多张卡片。
-- 共享能力：事件读取、过滤状态／过滤引擎、样式规则转换／编译器。
-- 边界：只修改二维矩阵的显示和交互，不修改原横向时间轴的布局、数据接口和绘制代码。
+1. **普通矩阵：** 378列固定月日 × 连续年份；日期和年份可独立跳转，允许空日期／年份。
+2. **“历史上的今天”：** 从当前矩阵提取某一个月日的卡片，只显示该日事件，年份坐标按真实年份差线性分布，卡片独立避让，供手工截图。
 
-### 主要模块关系
+单日取景不是 PNG 导出器，也不自动改变原矩阵的年份行高规则。
 
-```text
-public/videogamematrix-world-zh.html
-├── matrix.css
-├── matrix-style-ui.css
-├── matrix-date-jump.css
-├── matrix-year-jump.css
-├── matrix.js
-│   ├── matrix-data.js
-│   ├── matrix-filter-ui.js
-│   │   └── ../filter/{filter-ui,filter-state}.js
-│   ├── ../filter/filter-engine.js
-│   ├── ../style/engine.js（事件data-*属性）
-│   ├── ../timeline/fetch.js
-│   └── ../variant/variant.js
-├── matrix-style-ui.js
-│   ├── ../timeline/fetch.js
-│   ├── ../_staging/constants.js
-│   └── ../style/engine.js（样式编译和注入）
-├── matrix-date-jump.js
-│   └── matrix-data.js
-└── matrix-year-jump.js
-    └── matrix.js（通过matrix:ensure-year自定义事件交互）
-```
+## 2. 当前文件与依赖关系
 
-## 2. 文件清单
-
-| 文件 | 功能 | 主要对外接口／产物 |
+| 文件 | 作用 | 依赖 |
 | --- | --- | --- |
-| `matrix-data.js` | 精确日期、月度00日期解析与378列映射；按年份／日期分组 | `isLeapYear`、`getDaysInMonth`、`parseExactDate`、`parseMatrixDate`、`getDayIndex`、`buildDayColumns`、`buildMatrixData` |
-| `matrix.js` | 读取事件，渲染矩阵，执行过滤，维护连续年份范围、响应扩展请求 | `renderMatrix`、`initMatrix`；监听 `matrix:ensure-year` |
-| `matrix.css` | 矩阵整体布局、日期表头、年份标签、卡片样式 | `.matrix-grid`、`.matrix-cell`、`.matrix-card` 等 |
-| `matrix-filter-ui.js` | 过滤面板、过滤规则操作与矩阵回调之间的桥接 | `initMatrixFilterUI` |
-| `matrix-style-ui.js` | 五个样式窗口、规则状态、编译与应用 | `initMatrixStyleUI`、`getMatrixEngineStyleState`、`applyMatrixStyles` |
-| `matrix-style-ui.css` | 五个样式窗口和候选属性值选择器的 UI | `.mx-style-*` |
-| `matrix-date-jump.js` | 月份／日期选择、独立横向跳转、日期高亮 | `initMatrixDateJump`、`jumpToMatrixDate` |
-| `matrix-date-jump.css` | 日期跳转按钮、面板、日期表头高亮 | `.mx-jump-*`、`.mx-jump-target` |
-| `matrix-year-jump.js` | 年份输入、独立纵向跳转、请求扩展空白年份 | `initMatrixYearJump`、`jumpToMatrixYear` |
-| `matrix-year-jump.css` | 年份跳转 UI、空白年份行、年份高亮 | `.mx-year-jump-*`、`.matrix-year-empty-fill` |
+| `matrix-data.js` | 日期校验、378列索引与事件分组 | 无外部模块 |
+| `matrix.js` | 读数据、渲染普通矩阵、过滤、连续年份及年份扩展 | `variant`、`timeline/fetch`、`filter-engine`、`style/engine`、`matrix-data`、`matrix-filter-ui` |
+| `matrix.css` | 普通矩阵 Grid、sticky 坐标栏、默认卡片样式 | HTML结构／CSS变量 |
+| `matrix-filter-ui.js` | 原过滤 UI 与矩阵回调桥接 | `filter/filter-ui`、`filter/filter-state` |
+| `matrix-style-ui.js` | 五个样式窗口、规则转译、CSS 编译／注入 | `timeline/fetch`、`_staging/constants`、`style/engine` |
+| `matrix-style-ui.css` | 样式窗口、颜色／字体控件、属性选择器 | 对应DOM |
+| `matrix-date-jump.js` | 日期跳转、左对齐、右端滚动留白 | `matrix-data.js`、日期跳转CSS |
+| `matrix-date-jump.css` | 日期跳转面板和日期高亮 | 对应DOM |
+| `matrix-year-jump.js` | 年份跳转；“纵轴间距”控件 | `matrix:ensure-year` 事件、年份CSS |
+| `matrix-year-jump.css` | 年份跳转面板、空年份占位和纵轴间距面板样式 | 对应DOM／CSS变量 |
+| `matrix-today.js` | 独立单日取景、线性年份刻度、卡片避让、返回矩阵 | `matrix-data.js`、当前矩阵 DOM、`matrix-today.css` |
+| `matrix-today.css` | 单日取景画布、年份轴、卡片和引导线、工具栏UI | 对应DOM |
 
-历史测试入口 `matrix-data-test.html` 用于单独验证日期映射；如已从部署目录删除，不属于正式页面的必需文件。
+历史测试文件 `matrix-data-test.html` 只用于日期映射单元测试，正式运行不依赖它。
 
----
+### 页面加载顺序
 
-## 3. `matrix-data.js`：坐标与事件映射
+HTML 按顺序引用矩阵相关 CSS 和 JS。`matrix.js` 初始化过滤 UI，其他模块通过 DOM 出现检测／`MutationObserver` 等待相关按钮出现，不直接改动原时间轴模块。
 
-**路径：** `public/src/matrix/matrix-data.js`  
-**依赖：** 无外部模块；不发起请求，也不操作 DOM。
+## 3. `matrix-data.js`：日期与事件映射
 
-| 导出函数 | 参数 | 返回值 | 功能 |
+路径：`public/src/matrix/matrix-data.js`。
+
+| 函数 | 参数 | 返回 | 功能 |
 | --- | --- | --- | --- |
-| `isLeapYear(year)` | `year: number` | `boolean` | 公历闰年判断 |
-| `getDaysInMonth(year, month)` | `year: number`、`month: number` | `number`；参数无效返回`0` | 求指定年份月份的天数 |
-| `parseExactDate(value)` | `value: string \| Date` | `{year,month,day} \| null` | 解析有效完整年月日；不接受`00`日 |
-| `parseMatrixDate(value)` | `value: string \| Date` | `{year,month,day,precision} \| null` | 解析完整日期，或严格格式`YYYY-MM-00` |
-| `getDayIndex(month,day)` | `month: 1..12`、`day: 0..该月最大日` | `number`，有效范围`0..377`，否则`-1` | 将月日映射到固定横轴列号 |
-| `buildDayColumns()` | 无 | `Array<{index,month,day,label,precision}>` | 创建378个日期列元数据 |
-| `buildMatrixData(events)` | `events: object[]`，标准化事件数组 | `{columns,years,cells,total,skipped}` | 将事件按年份和横轴列号分组 |
+| `isLeapYear(year)` | 整数年份 | `boolean` | 公历闰年判断 |
+| `getDaysInMonth(year,month)` | 年份、1—12月 | `number`；非法为0 | 指定月天数 |
+| `parseExactDate(value)` | 字符串或Date | `{year,month,day}`或`null` | 验证完整年月日，不接受00日 |
+| `parseMatrixDate(value)` | 字符串或Date | `{year,month,day,precision}`或`null` | 完整日期及`YYYY-MM-00` |
+| `getDayIndex(month,day)` | 月份1—12；日0—当月最大日 | `0..377`或`-1` | 固定横轴的0起始列索引 |
+| `buildDayColumns()` | 无 | 378个 `{index,month,day,label,precision}` | 每月先00列、再具体日 |
+| `buildMatrixData(events)` | 标准化事件数组 | `{columns,years,cells,total,skipped}` | 按年与日期列分组 |
 
-**坐标示例：**
+固定横轴以2000年的闰年日历构造：1月00日=0，1月1日=1，2月00日=32，2月29日=61，3月00日=62，12月31日=377。合法的`YYYY-MM-00`表示已知年月、未知具体日。`YYYY-00-00`、`YYYY-13-00`不合法。
 
-| 月日 | 0起始索引 |
-| --- | ---: |
-| 1月00日 | 0 |
-| 1月1日 | 1 |
-| 2月00日 | 32 |
-| 2月29日 | 61 |
-| 3月00日 | 62 |
-| 12月31日 | 377 |
+`cells`的结构是`Map<year,Map<columnIndex,event[]>>`；`years`仅包含本次数据中有事件的年份。**普通矩阵是否显示空白年份，由`matrix.js`的`yearRange`控制。** `skipped`仅计算前端收到而无法解析的记录，不含 Apps Script 已丢弃的行。
 
-横轴固定采用2000年作为闰年参考，因此有2月29日列；历史年份的实际日是否合法，仍由解析函数验证。`YYYY-MM-00` 必须为有效1—12月，00表示当月日期未知，不表示某一真实日期。
+## 4. `matrix.js`：普通矩阵与过滤
 
-`buildMatrixData()` 的返回值含义：
+路径：`public/src/matrix/matrix.js`。
 
-- `columns`：全部378个日期列，始终存在，不受事件和过滤影响。
-- `years`：**本次传入事件中有事件的年份**（降序）；它本身并不是最终页面的连续年份列表。
-- `cells`：`Map<year, Map<columnIndex, event[]>>`。
-- `total`：成功分配到单元格的事件数。
-- `skipped`：传到前端后无法解析日期的事件数，**不含 Apps Script 已排除的记录**。
+### 导出与核心函数
 
-最终的连续年份范围由 `matrix.js` 的 `yearRange` 决定，而非此函数修改。
-
----
-
-## 4. `matrix.js`：矩阵主程序
-
-**路径：** `public/src/matrix/matrix.js`
-
-**外部依赖：**
-
-- `../variant/variant.js`：`getVariant()`。
-- `../timeline/fetch.js`：`fetchAndNormalize()`。
-- `../filter/filter-engine.js`：`applyFilters()`。
-- `../style/engine.js`：`attachEventDataAttrs()`。
-- `./matrix-data.js`：`buildMatrixData()`、`parseMatrixDate()`。
-- `./matrix-filter-ui.js`：`initMatrixFilterUI()`。
-
-### 4.1 函数说明
-
-| 函数 | 参数 | 返回值 | 职责 |
+| 函数 | 参数 | 返回 | 作用 |
 | --- | --- | --- | --- |
-| `createElement(tag,className,text)`（内部） | 标签、类名、纯文本 | `HTMLElement` | 创建 DOM 元素 |
-| `createEventCard(event)`（内部） | 标准化事件对象 | `HTMLElement` | 绘制标题卡片，通过`attachEventDataAttrs`写入样式匹配属性 |
-| `createHeaderRow(columns,highlightedIndex=-1)`（内部） | 日期列和需要高亮的列号 | `HTMLElement` | 绘制日期表头并恢复日期跳转高亮 |
-| `createYearRow(year,columns,yearCells,highlighted=false)`（内部） | 年份、日期列、对应年份的事件 Map、是否高亮 | `HTMLElement` | 绘制有事件年份或轻量空白年份行 |
-| `renderMatrix(container,matrixData,yearRange={})`（导出） | 滚动容器、矩阵数据、可选 `{minYear,maxYear}` | `void` | 绘制连续年份范围、378列及事件；恢复跳转高亮 |
-| `setStatus(message,isError=false)`（内部） | 状态文字、是否错误 | `void` | 更新页面顶部状态 |
-| `countMonthlyEvents(events)`（内部） | 事件数组 | `number` | 统计`YYYY-MM-00`事件 |
-| `initMatrix()`（导出） | 无 | `Promise<void>` | 初始化过滤界面、数据接口、矩阵与年份扩展事件监听 |
+| `createElement(tag,className,text)` | HTML标签、类名、纯文本 | `HTMLElement` | DOM辅助（内部） |
+| `createEventCard(event)` | 标准化事件 | `HTMLElement` | 绘制标题卡片，并通过`attachEventDataAttrs()`附加事件属性（内部） |
+| `createHeaderRow(columns,highlightedIndex=-1)` | 日期列、需高亮列号 | `HTMLElement` | 日期标题行（内部） |
+| `createYearRow(year,columns,yearCells,highlighted=false)` | 年份、日期列、该年Map、是否高亮 | `HTMLElement` | 有事件年份的378列或空年份占位（内部） |
+| `renderMatrix(container,matrixData,yearRange={})` | 容器、矩阵数据、可选最早／最晚年份 | `void` | 重新绘制整张普通矩阵（导出） |
+| `setStatus(message,isError=false)` | 文字、错误标记 | `void` | 更新顶部状态（内部） |
+| `countMonthlyEvents(events)` | 事件数组 | `number` | 统计月度00事件（内部） |
+| `initMatrix()` | 无 | `Promise<void>` | 初始化矩阵、数据与过滤（导出） |
 
-### 4.2 `initMatrix()` 内部函数
+### `initMatrix()` 内部逻辑
 
-| 函数 | 参数 | 返回值 | 职责 |
+| 函数 | 参数 | 返回 | 作用 |
 | --- | --- | --- | --- |
-| `updateMatrixStatus(matrixData)` | `{total,years,skipped,...}` | `void` | 更新已显示总数／原始总数、月度事件数、有事件年份数、前端跳过记录数 |
-| `redrawCurrentEvents()` | 无 | `void` | 依当前筛选重建矩阵，尽可能保留双向滚动位置和跳转高亮 |
-| `applyMatrixFilter(state)` | 原过滤状态对象 | `void` | 使用共享`applyFilters`更新`currentEvents`并重绘 |
-| `ensureYear(year)` | `year: number`，1至9999整数 | `boolean` | 确保该年位于连续纵轴；范围外扩展并重绘，范围内只更新高亮 |
+| `updateMatrixStatus(matrixData)` | 矩阵数据 | `void` | 更新当前／原始事件数、月份00事件数等 |
+| `redrawCurrentEvents()` | 无 | `void` | 以当前过滤结果重绘，恢复滚动位置和高亮 |
+| `applyMatrixFilter(state)` | 过滤状态 | `void` | 使用共享`applyFilters()`产生`currentEvents` |
+| `ensureYear(year)` | 1—9999整数 | `boolean` | 保证目标年份存在于纵轴，必要时扩展连续范围 |
 
-### 4.3 年份范围规则
+`yearRange`从**原始有效事件**决定，过滤不删除其范围内的空白年份。空白年份使用`.matrix-year-row-empty`与`.matrix-year-empty-fill`，不会创建378个空日期格；其他年份继续按普通 CSS Grid 排列。
 
-初始化时，`yearRange.minYear` 与 `yearRange.maxYear` 取自**未经筛选的全部有效事件**；渲染时从 `maxYear` 一直排列到 `minYear`，包括无事件年份。
+`matrix.js`在`document`上监听`matrix:ensure-year`事件。年份跳转模块发出`detail={year,ready:false}`；同步监听器调用`ensureYear()`并写回`detail.ready`。此通信不访问网络。
 
-- 过滤只修改`currentEvents`，不会缩短`yearRange`。
-- 目标年份已经在范围内：更新对应年份标签的高亮，无需整体重绘。
-- 目标年份在范围外：扩展`yearRange`，生成此前不存在的连续年份，再进行定位。
-- 完全空白的年份使用 `.matrix-year-row-empty` 和一个横跨全部日期列的 `.matrix-year-empty-fill`；不会为该年生成378张空单元格 DOM。
-- 已有事件的年份继续生成378列，每个日期单元格可有多张卡片。
-- 过度扩展年份范围会增加 DOM 数量；极端年份跨度的性能优化尚未实现。
+普通矩阵卡片是`.matrix-card.event`，标题是`.event-title`；事件卡片的属性由共享样式引擎附加。过滤后的新卡片仍可被已经注入的 CSS 规则匹配。
 
-### 4.4 `matrix:ensure-year` 通信协议
+## 5. `matrix-filter-ui.js`：过滤接线
 
-`matrix.js` 在 `document` 上监听以下事件：
+路径：`public/src/matrix/matrix-filter-ui.js`。
 
-```javascript
-document.dispatchEvent(
-  new CustomEvent('matrix:ensure-year', {
-    detail: { year: 1985, ready: false }
-  })
-);
-```
-
-实际调用者将 `detail` 对象保存在变量中，利用同步 `dispatchEvent()`：
-
-1. `matrix-year-jump.js` 创建 `{year,ready:false}` 请求对象。
-2. `matrix.js` 的监听器执行 `ensureYear(detail.year)`。
-3. 监听器将布尔结果写入同一对象的 `detail.ready`。
-4. 年份跳转模块据此判断能否继续滚动。
-
-这不是独立网络接口，也不改变源事件数据。
-
-### 4.5 与自定义样式的关系
-
-`createEventCard()` 调用公共 `attachEventDataAttrs()` 为新卡片附加 EventType、Platform、ConsolePlatform、Company、Region 等样式匹配属性。过滤后重新绘制产生的新卡片仍可被已注入 CSS 匹配；不需要重复编译样式。
-
----
-
-## 5. `matrix-filter-ui.js`：过滤桥接
-
-**路径：** `public/src/matrix/matrix-filter-ui.js`  
-**依赖：** `../filter/filter-ui.js`、`../filter/filter-state.js`。
-
-### `initMatrixFilterUI({getItems,onApply})`
-
-- `getItems: () => object[]`：提供未经筛选的完整事件数组，供过滤 UI 收集候选项。
-- `onApply: (state) => void`：通知 `matrix.js` 按指定状态执行过滤。
-- 返回：`void`。
-
-操作规则：新增规则只更新状态；选择 AND／OR、删除规则或 Reset 时立即应用。Reset 恢复全部事件，且不清除自定义样式。筛选引擎由原有 `../filter/filter-engine.js` 实现。
-
----
-
-## 6. `matrix-style-ui.js`：五个样式编辑窗口
-
-**路径：** `public/src/matrix/matrix-style-ui.js`
-
-**依赖：** `../timeline/fetch.js`、`../_staging/constants.js`（`ENGINE_KEY_MAP`、`buildEngineStyleState`）、`../style/engine.js`（`compileStyleRules`、`injectUserStyle`）、`matrix-style-ui.css`。
-
-### 6.1 属性绑定与样式类型
-
-| 样式窗口 | 数据属性 | 可绑定的样式效果 |
-| --- | --- | --- |
-| 事件样式 | `EventType` | 字体颜色／背景颜色／边框颜色／字体／光晕颜色之一 |
-| 平台样式 | `Platform` | 同上 |
-| 主机样式 | `ConsolePlatform` | 同上 |
-| 公司样式 | `Company` | 同上 |
-| 地区样式 | `Region` | 同上 |
-
-每个属性一次只能绑定一种样式类型；同一种样式类型只能分配给一个属性。同一属性的不同规则行不能重复占用属性值。
-
-### 6.2 主要对外接口
-
-| 函数 | 参数 | 返回值 | 职责 |
+| 函数 | 参数 | 返回 | 作用 |
 | --- | --- | --- | --- |
-| `initMatrixStyleUI()` | 无 | `void` | 等待过滤按钮出现，在其右侧插入五个样式按钮并初始化编辑窗口 |
-| `getMatrixEngineStyleState()` | 无 | 样式引擎状态对象 | 排除无效规则，利用公共映射把 UI 字段转换为引擎字段 |
-| `applyMatrixStyles()` | 无 | `void` | 调用`compileStyleRules()`生成 CSS，再由`injectUserStyle()`注入当前页面 |
+| `initMatrixFilterUI({getItems,onApply})` | `getItems():object[]`供 UI 选择候选值；`onApply(state):void`通知重绘 | `void` | 创建原过滤面板，登记规则操作，通知矩阵筛选 |
 
-### 6.3 内部函数
+新增规则只保存状态；点击AND／OR、删除规则或Reset时应用。Reset恢复全部事件而不清除自定义样式。过滤引擎来自`../filter/filter-engine.js`。
 
-| 函数 | 参数 | 返回值／作用 |
-| --- | --- | --- |
-| `el(tag,className,text)` | HTML 标签、类名、文字 | 创建`HTMLElement` |
-| `button(text,handler,className)` | 按钮文本、回调、类名 | 创建`HTMLButtonElement` |
-| `getAttribute(key)` | 属性名 | 属性配置或`undefined` |
-| `getType(key)` | 样式类型名 | 类型配置或`undefined` |
-| `getBoundType(key)` | 属性名 | 已绑定类型或`null` |
-| `getRules(key)` | 属性名 | 该属性的规则数组 |
-| `getOwner(type)` | 样式类型名 | 当前占用此类型的属性或`undefined` |
-| `createRule(type)` | 样式类型 | 新规则 `{id,type,style,values}` |
-| `normalizeHex(input)` | 颜色文本 | 六位 HEX 或`null` |
-| `splitValues(value)` | 字符串或数组 | 拆分后的字符串数组 |
-| `getEvents()` | 无 | `Promise<object[]>`；缓存读取的标准化事件 |
-| `collectOptions(key)` | 数据属性名 | 去重、排序后的候选值数组 |
-| `createStyleControl(rule)` | 规则对象 | 颜色／HEX／字体输入控件 |
-| `createValueChips(rule)` | 规则对象 | 已选择属性值的标签容器 |
-| `openValuePicker(attributeKey,rule)` | 属性名、规则 | 打开搜索／多选弹窗；返回`void` |
-| `renderRules(attributeKey,tbody)` | 属性名、`HTMLElement` | 重绘样式表格；返回`void` |
-| `renderEditor()` | 无 | 重绘当前样式编辑窗口 |
-| `closeEditor()` | 无 | 关闭窗口并尝试恢复焦点 |
-| `openEditor(attributeKey)` | 属性名 | `Promise<void>`；打开窗口并按需获取候选数据 |
-| `createDialog()` | 无 | 共用弹窗的`HTMLElement` |
-| `start()` | 无 | 初始化等待逻辑（如有需要则使用`MutationObserver`） |
+## 6. `matrix-style-ui.js`：五个样式窗口
 
-### 6.4 应用时机与状态
+路径：`public/src/matrix/matrix-style-ui.js`。
 
-- 选择样式类型、编辑规则、选择属性值时先更新 UI 内存状态。
-- 点击“保存并应用”后转换规则、生成 CSS 并更新矩阵卡片效果。
-- 点击样式重置，清空该属性下的规则并重新应用剩余样式。
-- 五种效果：标题字体颜色、卡片背景色、卡片边框色、标题字体、卡片光晕。
-- 状态不写入原时间轴的共享 `styleState` 或 `localStorage`；刷新页面后恢复默认。
-- 自定义样式与过滤互不清除，也不会影响日期／年份跳转逻辑。
+属性：`EventType`、`Platform`、`ConsolePlatform`、`Company`、`Region`。效果类型：`fontColor`、`backgroundColor`、`borderColor`、`fontFamily`、`haloColor`。每个属性只能绑定一种效果，每种效果只能由一个属性占用；同一属性值不能被两条样式规则重复占用。
 
----
+### 导出函数
 
-## 7. `matrix-date-jump.js`：横轴日期跳转
-
-**路径：** `public/src/matrix/matrix-date-jump.js`  
-**依赖：** `./matrix-data.js` 中的 `getDayIndex()`、`getDaysInMonth()`，以及 `matrix-date-jump.css`。
-
-### 7.1 对外接口
-
-| 函数 | 参数 | 返回值 | 职责 |
+| 函数 | 参数 | 返回 | 作用 |
 | --- | --- | --- | --- |
-| `initMatrixDateJump()` | 无 | `void` | 在工具栏插入按钮、月份／日期选择面板并绑定关闭操作 |
-| `jumpToMatrixDate(month,day)` | `month: number`(1—12)、`day: number`(0—当月最后一天) | `boolean` | 根据固定横轴索引定位列，尽量水平居中，并高亮日期表头 |
+| `initMatrixStyleUI()` | 无 | `void` | 初始化五个按钮和共用窗口 |
+| `getMatrixEngineStyleState()` | 无 | 引擎样式状态 | 用`ENGINE_KEY_MAP`、`buildEngineStyleState()`转换临时规则 |
+| `applyMatrixStyles()` | 无 | `void` | `compileStyleRules()`后调用`injectUserStyle()` |
 
-### 7.2 内部函数
+### 内部函数
 
-| 函数 | 参数 | 返回值／作用 |
-| --- | --- | --- |
-| `createElement(tag,className,text)` | 标签、类名、文字 | `HTMLElement` |
-| `createButton(text,className)` | 文字、类名 | `HTMLButtonElement` |
-| `updateDayOptions(month)` | 月份 | `void`；按闰年2000年更新日期候选，包含00日 |
-| `formatCoordinate(month,day)` | 月份、日期 | `string`；返回`MM-DD` |
-| `openPanel()` | 无 | `void`；展开面板 |
-| `closePanel()` | 无 | `void`；关闭面板 |
-| `togglePanel()` | 无 | `void`；切换面板 |
-| `createJumpPanel()` | 无 | `HTMLElement`；创建选择面板 |
-| `start()` | 无 | `void`；等待过滤按钮出现后初始化 |
-
-### 7.3 日期规则与跳转行为
-
-- 日期选择只涉及横轴，**不需要年份输入**。
-- 每月首列是`00日（日期未知）`，例如6月00日对应`06-00`，不是6月1日。
-- 2月29日在378列中始终存在，因为横轴固定采用闰年参考。
-- `jumpToMatrixDate()` 使用`getDayIndex()`寻找坐标，不读取事件，因此目标日期没有事件也能跳转。
-- 通过目标日期表头的实际 DOM 位置和宽度计算滚动量，不把列宽写死成220px。
-- 尽可能把目标日期放在固定年份栏右侧的可视区中心；两端日期受滚动边界限制可能无法完全居中。
-- 只修改`scrollLeft`，不修改`scrollTop`。
-- 成功时为标题添加`.mx-jump-target`并写入滚动容器的`data-jump-month`、`data-jump-day`、`data-jump-index`。
-- 过滤重绘后，`matrix.js` 根据`data-jump-index`恢复日期高亮。
-
----
-
-## 8. `matrix-year-jump.js`：纵轴年份跳转
-
-**路径：** `public/src/matrix/matrix-year-jump.js`  
-**依赖：** `matrix.js` 的 `matrix:ensure-year` 事件处理器，以及 `matrix-year-jump.css`。
-
-### 8.1 对外接口
-
-| 函数 | 参数 | 返回值 | 职责 |
-| --- | --- | --- | --- |
-| `initMatrixYearJump()` | 无 | `void` | 在日期跳转按钮后插入年份跳转按钮和输入面板 |
-| `jumpToMatrixYear(year)` | `year: number`，1至9999整数 | `boolean` | 请求补足目标年份，查找年份行，尽量纵向居中并仅滚动纵轴 |
-
-### 8.2 内部函数
-
-| 函数 | 参数 | 返回值／作用 |
+| 函数 | 参数 | 返回／作用 |
 | --- | --- | --- |
 | `el(tag,className,text)` | 标签、类名、文字 | `HTMLElement` |
-| `makeButton(text,className)` | 文字、类名 | `HTMLButtonElement` |
-| `validateYear(value)` | 文本或数字输入 | 合法的整数年份或`null`；范围1—9999 |
-| `closePanel()` | 无 | 关闭年份面板；返回`void` |
-| `openPanel()` | 无 | 打开面板，优先预填上一次跳转年份；返回`void` |
-| `createPanel()` | 无 | `HTMLElement`；创建年份输入面板及确认／取消操作 |
-| `performJump()`（`createPanel`内部） | 无 | `void`；验证输入后调用`jumpToMatrixYear()` |
-| `start()` | 无 | `void`；等待日期跳转控件出现后初始化 |
+| `button(text,handler,className)` | 文本、点击回调、类名 | `HTMLButtonElement` |
+| `getAttribute(key)`、`getType(key)` | 属性／效果名 | 配置或undefined |
+| `getBoundType(key)` | 属性名 | 已绑定类型或null |
+| `getRules(key)` | 属性名 | 规则数组 |
+| `getOwner(type)` | 效果类型 | 已占用属性或undefined |
+| `createRule(type)` | 效果类型 | `{id,type,style,values}` |
+| `normalizeHex(input)` | HEX颜色字符串 | 规范六位HEX或null |
+| `splitValues(value)` | 字符串／数组 | 拆分后的字符串数组 |
+| `getEvents()` | 无 | `Promise<object[]>`，带缓存 |
+| `collectOptions(key)` | 数据属性 | 排序去重的候选值数组 |
+| `createStyleControl(rule)`、`createValueChips(rule)` | 规则对象 | 输入控件／已选标签DOM |
+| `openValuePicker(attributeKey,rule)` | 属性、规则 | `void`；搜索和多选弹窗 |
+| `renderRules(attributeKey,tbody)` | 属性、表格body | `void` |
+| `renderEditor()`、`closeEditor()` | 无 | `void` |
+| `openEditor(attributeKey)` | 属性 | `Promise<void>` |
+| `createDialog()` | 无 | 共用对话框DOM |
+| `start()` | 无 | `void`；等待按钮出现后初始化 |
 
-### 8.3 无事件年份的定位规则
+用户确认规则并点击“保存并应用”后，编译 CSS 并作用于矩阵卡片。状态仅存页面内存，刷新丢失，不写入原时间轴。单日取景通过克隆已有卡片保留类名和`data-*`属性，使这些CSS规则继续匹配。
 
-1. 用户输入1—9999的整数年份；非法输入显示提示，不执行跳转。
-2. `jumpToMatrixYear()` 发出 `matrix:ensure-year` 自定义事件。
-3. `matrix.js` 的 `ensureYear()` 判断目标是否在当前连续范围内。
-4. 若目标在范围内，即使该年没有事件，也能找到 `.matrix-year-row[data-year="YYYY"]`。
-5. 若目标不在范围内，先扩展`yearRange`并创建所缺年份的轻量空白行，再进行定位。
-6. 以当前年份行的实际 DOM 位置和高度计算滚动量；尽可能把它放在固定日期表头下方的可视区域中心。
-7. 只修改`scrollTop`，不修改`scrollLeft`；成功时年份标签添加`.mx-year-jump-target`。
-8. 矩阵重绘后，`matrix.js` 使用滚动容器的`data-jump-year`恢复年份高亮。
+## 7. `matrix-date-jump.js`：左对齐日期跳转
 
-说明：空白年份默认具有最小高度，因此年份坐标可被浏览、定位并为后续截图取景提供坐标基础；但当前没有实现独立截图导出。
+路径：`public/src/matrix/matrix-date-jump.js`。
 
----
+| 函数 | 参数 | 返回 | 作用 |
+| --- | --- | --- | --- |
+| `initMatrixDateJump()` | 无 | `void` | 在工具栏加入日期跳转按钮与面板，监听矩阵变更和容器尺寸 |
+| `jumpToMatrixDate(month,day)` | 月份1—12、日0—当月最大日 | `boolean` | 定位378列中的指定日期、左对齐并高亮 |
+| `syncRightGutter()`（内部） | 无 | `void` | 计算并设置矩阵右侧留白，使年底日期也可左对齐 |
+| `updateDayOptions(month)`（内部） | 月份 | `void` | 按2000年闰年日历填充日期，包括00日 |
+| `formatCoordinate(month,day)`（内部） | 月、日 | `string`，`MM-DD` |
+| `openPanel()`、`closePanel()`、`togglePanel()`（内部） | 无 | `void` |
+| `createJumpPanel()`（内部） | 无 | 日期选择面板`HTMLElement` |
+| `createElement(tag,className,text)`、`createButton(text,className)`（内部） | DOM参数 | DOM元素 |
+| `start()`（内部） | 无 | `void`；等待过滤按钮出现 |
 
-## 9. CSS 文件与主要选择器
+**核心变化：** 2026-12-01后，跳转目标不再居中，而是成为固定年份栏右侧的**第一个日期列**。`syncRightGutter()`以实际 DOM 尺寸设置`.matrix-grid`的`padding-right`，不会新增第379列；跳转只改变`scrollLeft`，保留`scrollTop`。目标日期没有事件也可以定位。容器变化／过滤重绘后重新计算末端留白。
 
-### 9.1 `matrix.css`
+跳转成功后在`.matrix-scroll`保存`data-jump-month`、`data-jump-day`、`data-jump-index`，并高亮`.mx-jump-target`；`matrix.js`在重绘时依据索引恢复高亮。
 
-**路径：** `public/src/matrix/matrix.css`  
-**职责：** 378列 Grid、年份／日期双向布局、粘性标签、无网格线的事件卡片展示。
+## 8. `matrix-year-jump.js`：年份定位与纵轴间距
 
-主要 CSS 变量：
+路径：`public/src/matrix/matrix-year-jump.js`。
 
-- `--matrix-column-count`：378。
-- `--matrix-cell-width`：日期列宽，现阶段固定默认值。
-- `--matrix-year-width`：年份固定栏宽度。
-- `--matrix-header-height`：日期标题高度。
-- `--matrix-card-background`、`--matrix-card-border`：默认事件卡片样式。
+### 年份跳转
 
-主要选择器：`.matrix-page`、`.matrix-topbar`、`.matrix-main`、`.matrix-scroll`、`.matrix-grid`、`.matrix-header-row`、`.matrix-corner`、`.matrix-day-header`、`.matrix-month-header`、`.matrix-year-row`、`.matrix-year-label`、`.matrix-cell`、`.matrix-month-cell`、`.matrix-card`、`.event-title`、`.matrix-message`。
+| 函数 | 参数 | 返回 | 作用 |
+| --- | --- | --- | --- |
+| `initMatrixYearJump()` | 无 | `void` | 初始化年份跳转按钮与纵轴间距按钮 |
+| `jumpToMatrixYear(year)` | 1—9999整数 | `boolean` | 请求`matrix:ensure-year`、定位纵轴并高亮 |
+| `validateYear(value)`（内部） | 年份文本 | 合法整数或null |
+| `openPanel()`、`closePanel()`（内部） | 无 | `void` |
+| `createPanel()`（内部） | 无 | 年份输入面板 DOM |
+| `start()`（内部） | 无 | `void`；等待日期跳转按钮出现 |
 
-### 9.2 `matrix-style-ui.css`
+不要求年份有事件。已存在年份直接跳转，范围外年份会先创建连续空白行。只滚动`scrollTop`，保留横向日期。
 
-**路径：** `public/src/matrix/matrix-style-ui.css`  
-**职责：** 五个样式按钮、共用编辑窗口、颜色/字体控件、规则表格、属性值选择窗口。
+### “纵轴间距”控件
 
-主要选择器：`.mx-style-trigger`、`.mx-style-overlay`、`.mx-style-panel`、`.mx-style-actions`、`.mx-style-table`、`.mx-style-control`、`.mx-style-color`、`.mx-style-hex`、`.mx-style-chips`、`.mx-style-picker-overlay`、`.mx-style-value-grid`、`.mx-style-value-item`。
+| 函数 | 参数 | 返回 | 作用 |
+| --- | --- | --- | --- |
+| `setMatrixYearMinHeight(height)` | `number`，像素值 | `boolean` | 限制在24—240px范围内，设置矩阵容器CSS变量`--matrix-row-min-height`，尝试保留当前可见年份位置 |
+| `openScalePanel()`、`closeScalePanel()`（内部） | 无 | `void` |
+| `createScalePanel()`（内部） | 无 | 创建滑块、数值和重置按钮的DOM |
 
-### 9.3 `matrix-date-jump.css`
+默认80px，滑块步进4px。此控件设计为改变**普通矩阵每年的最小高度**，而非改变卡片字体大小。现有`.matrix-cell`、`.matrix-year-empty-fill`等CSS规则可能还有独立最小高度约束；**不能保证设置为24px后每年都实际只有24px**。此外，普通矩阵有事件的年份可能被当年任意日期的卡片撑高，它不是严格等比例的历史年份轴。
 
-**路径：** `public/src/matrix/matrix-date-jump.css`  
-**职责：** 日期跳转按钮与弹层、选项控件、目标日期表头高亮。
+截图需要严格线性年份刻度时，使用独立的“历史上的今天”单日模式，而不是把普通矩阵行高当作时间比例。
 
-主要选择器：`.mx-jump-wrap`、`.mx-jump-trigger`、`.mx-jump-panel`、`.mx-jump-heading`、`.mx-jump-hint`、`.mx-jump-fields`、`.mx-jump-field`、`.mx-jump-select`、`.mx-jump-actions`、`.mx-jump-primary`、`.mx-jump-target`、`.mx-jump-sr-only`。
+## 9. `matrix-today.js`：单日取景模式
 
-### 9.4 `matrix-year-jump.css`
+路径：`public/src/matrix/matrix-today.js`。
 
-**路径：** `public/src/matrix/matrix-year-jump.css`  
-**职责：** 年份跳转按钮与弹层、年份输入控件、空白年份占位和高亮。
+**依赖：** `./matrix-data.js`的`getDayIndex()`、`getDaysInMonth()`；普通矩阵已有 DOM；`matrix-today.css`。不直接读取数据接口，不调用过滤引擎。
 
-主要选择器：`.mx-year-jump-wrap`、`.mx-year-jump-trigger`、`.mx-year-jump-panel`、`.mx-year-jump-heading`、`.mx-year-jump-field`、`.mx-year-jump-input`、`.mx-year-jump-message`、`.mx-year-jump-actions`、`.mx-year-jump-primary`、`.mx-year-jump-target`、`.matrix-year-row-empty`（JS设置）、`.matrix-year-empty-fill`。
+### 导出函数
 
-空白年份高度变量：`--matrix-empty-year-height`，默认使用80px。
+| 函数 | 参数 | 返回 | 作用 |
+| --- | --- | --- | --- |
+| `collectDayCards(grid,month,day)` | 普通矩阵根DOM、月、日（含00日） | `Array<{year:number,cards:HTMLElement[]}>` | 从当前已过滤矩阵的指定日期列提取卡片，按年份降序 |
+| `layoutTodayView()` | 无 | `void` | 计算线性年份刻度、卡片避让位置和必要的引导线 |
+| `renderTodayMode()` | 无 | `boolean` | 从选定日期创建／更新单日视图 |
+| `showTodayMode(month,day)` | 月份1—12、日0—月末 | `boolean` | 进入单日模式，保存原滚动位置并隐藏原矩阵 |
+| `hideTodayMode()` | 无 | `void` | 退出模式，恢复原矩阵及滚动位置 |
+| `initMatrixToday()` | 无 | `void` | 在工具栏加入“历史上的今天”和“返回矩阵”按钮，绑定监听 |
 
-以上四份 CSS 不在本次 README 更新中修改；后续缩放功能如改变变量或类名，须同步更新本节。
+### 内部函数
 
----
-
-## 10. 数据接口及边界
-
-### 10.1 Google Apps Script
-
-- 原时间轴：`/exec`，保留历史行为。
-- 过滤候选列表的已有接口：`/exec?action=options`，保留历史行为。
-- 二维矩阵：`/exec?action=matrix`，新增对`YYYY-MM-00`的支持。
-
-日期的合法性初检可能发生在 Apps Script 层；未传给前端的非法记录不会出现在`buildMatrixData().skipped`里。例如 `1984-00-00` 和 `1984-13-00` 不应视为合法月度日期。
-
-### 10.2 当前可支持的范围与限制
-
-- 日期跳转始终按378列固定坐标计算，与事件是否存在无关。
-- 年份跳转允许没有事件的年份，范围1—9999。
-- 年份行高度仍受卡片内容影响，有事件的年份可能高于空白年份；跳转使用真实 DOM 测量而非假定所有行等高。
-- 对年份范围极端扩展时，仍需评估性能。
-- 当前未实现图片截取、区域选择、独立横纵缩放、虚拟化渲染。
-
----
-
-## 11. 测试记录
-
-| 阶段 | 验收内容 | 状态 |
+| 函数 | 参数 | 返回／作用 |
 | --- | --- | --- |
-| 日期映射单元测试 | 378列、日期00、闰年、非法日期、同日多事件、年份分组 | 已通过：23项通过、0项失败 |
-| 矩阵接口测试 | `1984-06-00` 能进入6月00列；非法月份不破坏矩阵 | 已验证 |
-| 过滤 UI | 按钮、规则、候选项搜索、AND／OR与Reset | 已确认 |
-| 过滤接线 | 复用过滤引擎并刷新矩阵显示 | 已接线；此前反馈正常 |
-| 五个样式窗口 | 绑定、颜色／字体、属性值、规则增删／重置 | 已通过 UI 验收 |
-| 样式接线 | 规则转换、CSS编译注入、卡片数据属性 | 已接线；用户反馈正常 |
-| 日期跳转 | 可跳到无事件日期、`00`日、2月29日；仅横向滚动 | 已通过 |
-| 年份跳转 | 连续年份、空白年份、范围外扩展、仅纵向滚动 | 本轮实现已交付；本 README 不代表重新执行了自动测试 |
+| `el(tag,className,text)` | 标签、类名、文本 | `HTMLElement` |
+| `button(text,className)` | 文本、类名 | `HTMLButtonElement` |
+| `matrixScroll()` | 无 | `HTMLElement|null`，`#matrix` |
+| `matrixGrid()` | 无 | `HTMLElement|null`，普通矩阵网格 |
+| `updateDays(month)` | 月份 | `void`；构造含00日的日期选项 |
+| `openPanel()`、`closePanel()` | 无 | `void`；选择面板开合 |
+| `setNavigationEnabled(enabled)` | `boolean` | `void`；在单日模式暂时禁用其他跳转／间距控件 |
+| `addYearMark(axis,year,top,important)` | 年份轴DOM、年份、纵向坐标、是否为事件年份 | `void`；创建刻度 |
+| `createTodayView(month,day,groups)` | 月、日、事件分组 | `HTMLElement`；生成单日画布 |
+| `scheduleLayout()` | 无 | `void`；由`requestAnimationFrame`合并布局调整 |
+| `createPanel()` | 无 | `HTMLElement`；日期面板 |
+| `start()` | 无 | `void`；等待工具栏出现后初始化 |
 
----
+### 布局公式与行为
 
-## 12. 后续阶段：截图取景与缩放（尚未实现）
+事件年份按照真实年差线性映射：
 
-下一阶段**先定义交互效果，再实现代码**，重点区分：
+```text
+y(year) = topAnchor + (newestYear - year) × pixelsPerYear
+```
 
-- **定位：** 日期与年份跳转已经具备；日期／年份不必有事件。
-- **构图：** 日期列宽、年份行高、卡片可读性、视野范围，需要明确缩放策略。
-- **取景：** 选择固定月日区间与年份区间，既支持单日纵向，也支持连续年份横向。
-- **导出：** 保留所选坐标的日期标题、年份标签、事件卡片及当前过滤／自定义样式；不以浏览器可视区域截图作为唯一方案。
+年份刻度位置不因卡片高度改变。`layoutTodayView()`测量各事件组高度，使用当前视口与卡片总需求高度决定单日画布高度。**卡片仍保持正常字号**；发生碰撞时移动卡片位置，通过`.mx-today-leader`引导线连接原年份刻度。卡片过多时允许纵向滚动，而非把字体缩成不可读大小。
 
-当前不应将缩放、坐标范围选择、PNG导出标记为已完成。后续需进一步讨论：输出尺寸与纵横比、跨很多年份／日期的版式、卡片换行和截断规则、空白日期／年份的取舍、浏览器与导出绘制技术、性能边界。
+年份间距所表达的是**刻度之间**的历史距离，卡片经过避让后可能不位于精确年份刻度位置；读图时应以年份标签与引导线为准。中间年份刻度按密度自动抽样；发生事件的年份标签保留。
 
----
+进入单日模式会隐藏原`.matrix-grid`，将`.matrix-card.event`克隆到新的`.mx-today-event-group`，保留已有`data-*`样式匹配属性。`showTodayMode()`保存原来`scrollLeft`和`scrollTop`，退出时`hideTodayMode()`恢复。原过滤导致矩阵网格重绘时，模块尝试同步更新单日模式。
 
-## 13. 开发与文档维护约定
+当前CSS限制单日画布为`width: min(560px,100%)`，因此它是适于手工截取的固定宽度取景区域，不是完整全屏矩阵。
 
-1. 新增或替换每个 JavaScript、CSS、HTML 文件时，在文件顶部注释写明**相对项目根目录的完整路径**。
-2. 优先提供完整文件替换内容，而非不易定位的代码片段。
-3. 优先复用原有公共模块，避免对原时间轴进行矩阵专用修改。
-4. 每次只验证一个独立功能阶段；先明确 UI／行为，再接线。
-5. 变更函数时更新参数、返回值、依赖和自定义事件协议。
-6. 新增本目录文件时更新本 README，并在 `public/src/README.md` 维持目录入口；入口页面变化时更新 `public/README.md`。
-7. 保持日期00约定、378列定义、连续年份和空白坐标跳转能力。
-8. 未实现功能必须明确标识为待开发，不应与已验收功能混写。
+## 10. CSS 文件、变量和选择器
+
+### `matrix.css`
+
+路径：`public/src/matrix/matrix.css`。
+
+- 变量：`--matrix-column-count`（378）、`--matrix-cell-width`、`--matrix-year-width`、`--matrix-header-height`、`--matrix-card-background`、`--matrix-card-border`。
+- 布局：`.matrix-page`、`.matrix-topbar`、`.matrix-main`、`.matrix-scroll`、`.matrix-grid`、`.matrix-header-row`、`.matrix-year-row`。
+- 坐标：`.matrix-corner`、`.matrix-day-header`、`.matrix-month-header`、`.matrix-year-label`、`.matrix-cell`、`.matrix-month-cell`。
+- 卡片：`.matrix-card`、`.event-title`；提示：`.matrix-message`。
+
+### `matrix-style-ui.css`
+
+路径：`public/src/matrix/matrix-style-ui.css`。
+
+`.mx-style-trigger`、`.mx-style-overlay`、`.mx-style-panel`、`.mx-style-actions`、`.mx-style-table`、`.mx-style-color`、`.mx-style-hex`、`.mx-style-chips`、`.mx-style-picker-overlay`、`.mx-style-value-grid`等。
+
+### `matrix-date-jump.css`
+
+路径：`public/src/matrix/matrix-date-jump.css`。
+
+`.mx-jump-wrap`、`.mx-jump-trigger`、`.mx-jump-panel`、`.mx-jump-fields`、`.mx-jump-select`、`.mx-jump-actions`、`.mx-jump-target`等。目标日期高亮仅作用于表头。
+
+### `matrix-year-jump.css`
+
+路径：`public/src/matrix/matrix-year-jump.css`。
+
+`.mx-year-jump-wrap`、`.mx-year-jump-trigger`、`.mx-year-jump-panel`、`.mx-year-jump-input`、`.mx-year-jump-target`、`.matrix-year-row-empty`、`.matrix-year-empty-fill`；新增间距UI：`.mx-year-scale-wrap`、`.mx-year-scale-trigger`、`.mx-year-scale-panel`、`.mx-year-scale-range`、`.mx-year-scale-number`、`.mx-year-scale-limits`。
+
+备注：`matrix-year-jump.js`写入变量`--matrix-row-min-height`；若 CSS 不消费该变量或仍有更高的`min-height`，实际压缩会受到限制。后续修复前不得将其标注为严格的固定高度缩放。
+
+### `matrix-today.css`
+
+路径：`public/src/matrix/matrix-today.css`。
+
+- 工具栏／弹窗：`.mx-today-wrap`、`.mx-today-trigger`、`.mx-today-return`、`.mx-today-panel`、`.mx-today-fields`、`.mx-today-select`、`.mx-today-actions`。
+- 画布／日期：`.mx-today-view`、`.mx-today-header`、`.mx-today-corner`、`.mx-today-date`。
+- 线性年份轴：`.mx-today-body`、`.mx-today-axis`、`.mx-today-year-mark`、`.is-event-year`。
+- 卡片／引导线：`.mx-today-event-layer`、`.mx-today-event-group`、`.mx-today-leaders`、`.mx-today-leader`。
+- 变量：`--mx-today-year-width`（通常100px；窄屏84px）。
+- **截图精简：** `.mx-today-count`和`.mx-today-fit-note`设置为`display:none!important`；JavaScript仍生成这些统计文字但不会显示。日期表头高度约58px，只保留月日标题。
+
+## 11. 验收状态与已知限制
+
+| 功能 | 状态／证据 |
+| --- | --- |
+| 378列日期映射 | 23项单元测试全部通过 |
+| `YYYY-MM-00` | `1984-06-00`已验证可展示；无效月份不渲染 |
+| 过滤 UI 与功能 | 已接线，先前反馈可用 |
+| 五种样式 | 已接线，先前反馈可用 |
+| 日期跳转 | 已验证可定位；后续已改为**左对齐**，需持续回归极端日期 |
+| 年份跳转 | 支持空年份及范围扩展 |
+| 纵轴间距控件 | 已提供滑块和CSS变量设置；实际压缩范围仍受现有最小高度约束，不能称为严格缩放 |
+| “历史上的今天” | 已有实机截图，显示某日不同年份的两张事件卡及年份比例刻度 |
+| 日期标题精简 | 已提供替换CSS，仅显示日期标题；如未重新部署验证，不标作完整验收 |
+| 页面内PNG导出 | **未实现**，当前依赖浏览器截图 |
+| 多日期／年份范围取景 | **未实现** |
+| 独立横纵缩放与虚拟化 | **未实现** |
+
+## 12. 后续截图模式设计原则
+
+1. 普通矩阵继续服务于浏览、过滤和按月日／年份跳转；不要为了单日截图重写378列原布局。
+2. 单日视图使用**年份线性比例**体现例如20年与10年跨度之比2:1；事件卡片正常大小，允许避让，必要时显示引导线。
+3. 当前第一版只处理**一个选定月日**，包括`00`；未来再扩展指定日期区间和年份区间。
+4. 截图应有完整日期标题、年份刻度及事件卡片；不需要输出筛选总数和像素／年文字。
+5. 若以后实现导出，应与浏览器视口脱钩，并保留用户的过滤和样式；现阶段没有PNG按钮或导出接口。
+6. 性能与准确性问题分别处理：不要通过非等比例折叠空白年份来伪造历史距离。
+
+## 13. 维护约定
+
+- 新增／更新JS、CSS、HTML，文件头**必须写完整相对根目录路径**。
+- 优先完整替换文件，回归测试普通矩阵、过滤、样式、日期与年份跳转、单日模式的进入／退出。
+- 新增函数需记录参数、返回值、依赖；新增CSS选择器和自定义事件需同步维护本文件。
+- 更新HTML模块引入时同步更新`public/README.md`、`public/src/README.md`。
+- 文档中的“已实现”“已在Railway验收”“未来计划”必须区分。
