@@ -1,0 +1,388 @@
+
+/*
+ * 文件路径：public/src/matrix/matrix-today.css
+ *
+ * 功能：
+ * - 历史上的今天按钮与日期选择面板
+ * - 单日截图取景视图
+ * - 线性年份坐标、事件卡片和引导线
+ *
+ * 不修改普通378列矩阵的显示规则。
+ */
+
+.mx-today-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-left: 8px;
+}
+
+/* 工具栏按钮 */
+
+.mx-today-trigger,
+.mx-today-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: .35rem .6rem;
+
+  border: 1px solid #dadde1;
+  border-radius: .5rem;
+
+  background: #ffffff;
+  color: #222222;
+
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.mx-today-trigger:hover,
+.mx-today-return:hover {
+  background: #f1f5f9;
+}
+
+.mx-today-trigger[aria-pressed="true"] {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1e40af;
+}
+
+.mx-today-return {
+  margin-left: 8px;
+}
+
+.mx-today-return[hidden],
+.mx-today-panel[hidden] {
+  display: none !important;
+}
+
+/* 日期选择面板 */
+
+.mx-today-panel {
+  position: absolute;
+
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1100;
+
+  width: 310px;
+  max-width: 90vw;
+
+  padding: 16px;
+
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+
+  background: #ffffff;
+  color: #1e293b;
+
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, .16);
+}
+
+.mx-today-heading {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mx-today-hint {
+  margin: 0 0 14px;
+
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mx-today-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mx-today-field {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mx-today-select {
+  min-width: 0;
+  width: 100%;
+
+  padding: 7px 9px;
+
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+
+  background: #ffffff;
+  color: #1e293b;
+
+  font: inherit;
+  font-weight: 400;
+}
+
+.mx-today-message {
+  min-height: 1.2em;
+  margin: 0 0 8px;
+
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.mx-today-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mx-today-actions button {
+  padding: 7px 13px;
+
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+
+  background: #ffffff;
+  color: #1e293b;
+
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.mx-today-actions .mx-today-primary {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+.mx-today-actions button:hover {
+  filter: brightness(.96);
+}
+
+/* 单日独立画布 */
+
+.mx-today-view {
+  width: min(560px, 100%);
+  min-height: 100%;
+
+  background: #ffffff;
+  color: #1e293b;
+
+  font-family: inherit;
+
+  --mx-today-year-width: 100px;
+}
+
+/* 单日日期标题 */
+
+.mx-today-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+
+  display: grid;
+  grid-template-columns:
+    var(--mx-today-year-width)
+    minmax(0, 1fr);
+
+  min-height: 62px;
+
+  background: #f1f5f9;
+}
+
+.mx-today-corner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #e2e8f0;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mx-today-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 2px;
+  padding: 6px;
+
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.mx-today-count,
+.mx-today-fit-note {
+  display: block;
+
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+
+  color: #64748b;
+  text-align: center;
+}
+
+/* 年份标尺区域 */
+
+.mx-today-body {
+  position: relative;
+  width: 100%;
+}
+
+.mx-today-axis {
+  position: absolute;
+  inset: 0 auto 0 0;
+
+  width: var(--mx-today-year-width);
+  height: 100%;
+
+  background: #e2e8f0;
+}
+
+.mx-today-axis::after {
+  content: '';
+
+  position: absolute;
+  top: 0;
+  right: 1px;
+  bottom: 0;
+
+  width: 1px;
+  background: #cbd5e1;
+}
+
+.mx-today-year-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+
+  transform: translateY(-50%);
+
+  padding: 0 11px 0 2px;
+
+  text-align: center;
+  white-space: nowrap;
+
+  color: #64748b;
+  font-size: 12px;
+  line-height: 18px;
+
+  z-index: 2;
+}
+
+.mx-today-year-mark::after {
+  content: '';
+
+  position: absolute;
+  right: 0;
+  top: 50%;
+
+  width: 7px;
+  border-top: 1px solid #94a3b8;
+}
+
+/* 有事件的年份优先突出显示 */
+
+.mx-today-year-mark.is-event-year {
+  font-weight: 700;
+  color: #172b4d;
+  font-size: 14px;
+}
+
+.mx-today-year-mark.is-event-year::after {
+  border-color: #2563eb;
+  border-top-width: 2px;
+}
+
+/* 事件卡片排版 */
+
+.mx-today-event-layer {
+  position: absolute;
+  inset: 0;
+
+  pointer-events: none;
+}
+
+.mx-today-event-group {
+  position: absolute;
+
+  left: calc(var(--mx-today-year-width) + 13px);
+  right: 12px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  visibility: hidden;
+  pointer-events: auto;
+}
+
+.mx-today-event-group .matrix-card {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 卡片避让时的年份引导线 */
+
+.mx-today-leaders {
+  position: absolute;
+  inset: 0;
+
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mx-today-leader {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+/* 空日期提示 */
+
+.mx-today-empty {
+  padding: 30px 16px;
+
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* 单日模式中暂时禁用其他跳转 */
+
+.mx-jump-trigger:disabled,
+.mx-year-jump-trigger:disabled,
+.mx-year-scale-trigger:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+@media (max-width: 640px) {
+  .mx-today-panel {
+    width: 280px;
+  }
+
+  .mx-today-view {
+    --mx-today-year-width: 84px;
+  }
+
+  .mx-today-date {
+    font-size: 15px;
+  }
+}
